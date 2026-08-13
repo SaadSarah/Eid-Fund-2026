@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eid Fund - Group Savings</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #1a3a2a 0%, #0f2818 100%); min-height: 100vh; color: #fff; padding: 10px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; padding: 30px 20px; background: rgba(0, 0, 0, 0.3); border-radius: 15px; margin-bottom: 30px; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; color: #ffd700; }
+        .header p { color: #aaa; font-size: 1.1em; }
+        .sync-status { text-align: center; padding: 10px; margin-bottom: 15px; border-radius: 6px; font-size: 0.9em; }
+        .sync-status.connected { background: rgba(46, 204, 113, 0.2); border: 1px solid #2ecc71; color: #2ecc71; }
+        .sync-status.disconnected { background: rgba(231, 76, 60, 0.2); border: 1px solid #e74c3c; color: #e74c3c; }
+        .sync-status.syncing { background: rgba(241, 196, 15, 0.2); border: 1px solid #f1c40f; color: #f1c40f; }
+        .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .nav-tabs button { padding: 12px 24px; border: none; background: rgba(255, 255, 255, 0.1); color: #fff; cursor: pointer; border-radius: 8px; font-size: 1em; transition: all 0.3s; }
+        .nav-tabs button.active { background: #2ecc71; color: #000; font-weight: bold; }
+        .nav-tabs button:hover { background: rgba(46, 204, 113, 0.7); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .card { background: rgba(30, 50, 40, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 500; color: #ddd; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #fff; border-radius: 6px; font-size: 1em; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #2ecc71; background: rgba(46, 204, 113, 0.1); }
+        button { padding: 10px 20px; background: #2ecc71; color: #000; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1em; transition: all 0.3s; }
+        button:hover:not(:disabled) { background: #27ae60; transform: translateY(-2px); }
+        button:disabled { background: #7f8c8d; cursor: not-allowed; opacity: 0.6; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+        .stat-box { background: rgba(46, 204, 113, 0.1); border: 2px solid #2ecc71; border-radius: 8px; padding: 15px; text-align: center; }
+        .stat-box h3 { color: #aaa; font-size: 0.9em; margin-bottom: 8px; }
+        .stat-box .amount { font-size: 1.8em; color: #ffd700; font-weight: bold; }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .member-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+        .member-card { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; padding: 15px; }
+        .member-card h4 { color: #ffd700; margin-bottom: 8px; }
+        .member-card p { color: #aaa; font-size: 0.9em; margin: 4px 0; }
+        .member-card .btn-delete { background: #e74c3c; padding: 6px 12px; font-size: 0.8em; margin-top: 10px; }
+        .member-card .btn-delete:hover { background: #c0392b; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { background: rgba(46, 204, 113, 0.2); padding: 12px; text-align: left; border-bottom: 2px solid #2ecc71; color: #ffd700; }
+        td { padding: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+        tr:hover { background: rgba(46, 204, 113, 0.05); }
+        .btn-small { padding: 6px 12px; font-size: 0.8em; background: #e74c3c; }
+        .btn-small:hover { background: #c0392b; }
+        .empty-state { text-align: center; padding: 30px; color: #aaa; }
+        .payment-item { background: rgba(255, 255, 255, 0.05); padding: 10px; border-radius: 6px; margin-bottom: 8px; border-left: 3px solid #2ecc71; }
+        .payment-item .type { display: inline-block; background: rgba(46, 204, 113, 0.2); padding: 3px 8px; border-radius: 4px; font-size: 0.8em; margin-right: 8px; }
+        .success-msg { background: rgba(46, 204, 113, 0.2); border: 1px solid #2ecc71; color: #2ecc71; padding: 12px; border-radius: 6px; margin-bottom: 15px; display: none; }
+        .error-msg { background: rgba(231, 76, 60, 0.2); border: 1px solid #e74c3c; color: #e74c3c; padding: 12px; border-radius: 6px; margin-bottom: 15px; display: none; }
+        .progress-bar { background: rgba(255, 255, 255, 0.1); border-radius: 10px; height: 8px; overflow: hidden; margin-top: 8px; }
+        .progress-fill { background: #2ecc71; height: 100%; border-radius: 10px; transition: width 0.3s; }
+        .setup-card { background: rgba(241, 196, 15, 0.1); border: 2px solid #f1c40f; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .setup-card h3 { color: #f1c40f; margin-bottom: 10px; }
+        .setup-card ol { margin-left: 20px; color: #aaa; line-height: 1.6; }
+        .setup-card code { background: rgba(0, 0, 0, 0.3); padding: 2px 6px; border-radius: 3px; font-family: monospace; color: #ffd700; }
+        .setup-card a { color: #ffd700; text-decoration: underline; }
+        textarea { font-family: monospace; font-size: 0.75em; resize: vertical; }
+        .code-copy { background: #2ecc71; color: #000; padding: 8px 15px; border-radius: 4px; cursor: pointer; display: inline-block; margin-top: 10px; font-weight: bold; }
+        .code-copy:hover { background: #27ae60; }
+        .month-select { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌙 Eid Fund 2025</h1>
+            <p>Group Savings & Eid Collection Tracker</p>
+        </div>
+
+        <div class="sync-status disconnected" id="syncStatus">⚠️ Not connected - Please set up API first</div>
+
+        <div class="nav-tabs">
+            <button class="active" onclick="switchTab('setup')">Setup</button>
+            <button onclick="switchTab('dashboard')">Dashboard</button>
+            <button onclick="switchTab('members')">Members</button>
+            <button onclick="switchTab('payments')">Payments</button>
+            <button onclick="switchTab('settlement')">Settlement</button>
+            <button onclick="switchTab('analytics')">Analytics</button>
+            <button onclick="switchTab('summary')">Summary</button>
+        </div>
+
+        <!-- Setup Tab -->
+        <div id="setup" class="tab-content active">
+            <div class="setup-card">
+                <h3>📋 Google Sheets Setup</h3>
+                <ol>
+                    <li>Go to <a href="https://script.google.com" target="_blank">script.google.com</a></li>
+                    <li>Create new project and copy GAS code below</li>
+                    <li>Replace YOUR_SHEET_ID with your Google Sheet ID</li>
+                    <li>Deploy as "Web app" with "Anyone" access</li>
+                    <li>Paste deployment URL below</li>
+                </ol>
+            </div>
+
+            <div class="card">
+                <h2>API Configuration</h2>
+                <div class="form-group">
+                    <label>Google Apps Script URL:</label>
+                    <input type="text" id="apiUrl" placeholder="https://script.googleapis.com/macros/d/...">
+                </div>
+                <button onclick="saveApiUrl()">Save & Test Connection</button>
+                <div class="success-msg" id="setupSuccess">Configuration saved!</div>
+                <div class="error-msg" id="setupError"></div>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content">
+            <div class="summary-grid" id="dashboardStats"></div>
+            <div class="card">
+                <h2>Monthly Summary</h2>
+                <div class="month-select">
+                    <label>Select Month:</label>
+                    <select id="dashboardMonth" onchange="updateDashboard()">
+                        <option value="">All Months</option>
+                        <option value="January">January</option><option value="February">February</option>
+                        <option value="March">March</option><option value="April">April</option>
+                        <option value="May">May</option><option value="June">June</option>
+                        <option value="July">July</option><option value="August">August</option>
+                        <option value="September">September</option><option value="October">October</option>
+                        <option value="November">November</option><option value="December">December</option>
+                    </select>
+                </div>
+                <div id="monthlyBreakdown"></div>
+            </div>
+            <div class="card">
+                <button onclick="syncFromSheets()">🔄 Sync from Sheets</button>
+            </div>
+        </div>
+
+        <!-- Members Tab -->
+        <div id="members" class="tab-content">
+            <div class="card">
+                <h2>Add New Member</h2>
+                <div class="form-group">
+                    <label>Member Name:</label>
+                    <input type="text" id="memberName" placeholder="Enter name">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number:</label>
+                    <input type="tel" id="memberPhone" placeholder="Enter phone">
+                </div>
+                <button onclick="addMember()" id="addMemberBtn">Add Member</button>
+                <div class="success-msg" id="memberSuccess">Member added!</div>
+                <div class="error-msg" id="memberError"></div>
+            </div>
+
+            <div class="card">
+                <h2>Members List</h2>
+                <div id="membersList" class="member-list"></div>
+            </div>
+        </div>
+
+        <!-- Payments Tab -->
+        <div id="payments" class="tab-content">
+            <div class="card">
+                <h2>Record Payment</h2>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Member:</label>
+                        <select id="paymentMember"><option>-- Select --</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Month:</label>
+                        <select id="paymentMonth">
+                            <option value="January">January</option><option value="February">February</option>
+                            <option value="March">March</option><option value="April">April</option>
+                            <option value="May">May</option><option value="June">June</option>
+                            <option value="July">July</option><option value="August">August</option>
+                            <option value="September">September</option><option value="October">October</option>
+                            <option value="November">November</option><option value="December">December</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Amount:</label>
+                        <input type="number" id="paymentAmount" placeholder="Enter amount">
+                    </div>
+                    <div class="form-group">
+                        <label>Type:</label>
+                        <select id="paymentType">
+                            <option value="Cash">Cash</option>
+                            <option value="bKash">bKash</option>
+                            <option value="Nagad">Nagad</option>
+                            <option value="Bank">Bank</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Received By:</label>
+                    <input type="text" id="paymentReceiver" placeholder="Collector name">
+                </div>
+                <div class="form-group">
+                    <label>Notes:</label>
+                    <input type="text" id="paymentNotes" placeholder="Optional">
+                </div>
+                <button onclick="recordPayment()" id="recordPaymentBtn">Record Payment</button>
+                <div class="success-msg" id="paymentSuccess">Payment recorded!</div>
+                <div class="error-msg" id="paymentError"></div>
+            </div>
+
+            <div class="card">
+                <h2>Recent Payments</h2>
+                <div id="paymentsList"></div>
+            </div>
+        </div>
+
+        <!-- Settlement Tab -->
+        <div id="settlement" class="tab-content">
+            <div class="card">
+                <h2>💰 Cash Positions</h2>
+                <div class="summary-grid">
+                    <div class="stat-box">
+                        <h3>Cashier</h3>
+                        <div class="amount" id="cashierBalance">৳ 0</div>
+                    </div>
+                    <div class="stat-box">
+                        <h3>Bappy (Cash)</h3>
+                        <div class="amount" id="collector1Balance">৳ 0</div>
+                    </div>
+                    <div class="stat-box">
+                        <h3>Rokib (Online)</h3>
+                        <div class="amount" id="collector2Balance">৳ 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Record Settlement</h2>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Collector:</label>
+                        <select id="settlementCollector">
+                            <option>-- Select --</option>
+                            <option value="Bappy">Bappy (Cash)</option>
+                            <option value="Rokib">Rokib (Online)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Amount:</label>
+                        <input type="number" id="settlementAmount" placeholder="Enter amount">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Date:</label>
+                    <input type="date" id="settlementDate">
+                </div>
+                <div class="form-group">
+                    <label>Notes:</label>
+                    <input type="text" id="settlementNotes">
+                </div>
+                <button onclick="recordSettlement()" id="recordSettlementBtn">Record Settlement</button>
+                <div class="success-msg" id="settlementSuccess">Settlement recorded!</div>
+                <div class="error-msg" id="settlementError"></div>
+            </div>
+
+            <div class="card">
+                <h2>Settlement History</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Collector</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                            <th>Notes</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="settlementHistoryTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Analytics Tab -->
+        <div id="analytics" class="tab-content">
+            <div class="card">
+                <h2>👤 Member-wise Profile</h2>
+                <div id="memberProfileTable"></div>
+            </div>
+
+            <div class="card">
+                <h2>📦 Bappy - Cash Collector</h2>
+                <div id="bappyCollectionTable"></div>
+            </div>
+
+            <div class="card">
+                <h2>💻 Rokib - Online Collector</h2>
+                <div id="rokibCollectionTable"></div>
+            </div>
+
+            <div class="card">
+                <h2>🏦 Cashier Account</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>From Bappy</th>
+                            <th>From Rokib</th>
+                            <th>Total</th>
+                            <th>Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cashierSummaryTable"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>💰 Collectors' Balance (Month-wise)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Bappy Collected</th>
+                            <th>Bappy Given</th>
+                            <th>Bappy Balance</th>
+                            <th>Rokib Collected</th>
+                            <th>Rokib Given</th>
+                            <th>Rokib Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="collectorsBalanceTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Summary Tab -->
+        <div id="summary" class="tab-content">
+            <div class="card">
+                <h2>Collection Summary</h2>
+                <div class="summary-grid" id="summaryStats"></div>
+            </div>
+
+            <div class="card">
+                <h2>Monthly Breakdown</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Total Collected</th>
+                            <th>Payments</th>
+                            <th>Average per Person</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monthlySummaryTable"></tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Member Settlement</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Member</th>
+                            <th>Total Paid</th>
+                            <th>Payments</th>
+                            <th>Average</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memberSettlementTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let API_URL = localStorage.getItem('eidFundApiUrl') || '';
+        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        
+        const data = {
+            members: [],
+            payments: [],
+            settlements: []
+        };
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.nav-tabs button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            if (tabName === 'members') updateMembersList();
+            if (tabName === 'payments') { updatePaymentsList(); updatePaymentMemberSelect(); }
+            if (tabName === 'settlement') updateSettlement();
+            if (tabName === 'analytics') updateAnalytics();
+            if (tabName === 'summary') updateSummary();
+            if (tabName === 'dashboard') updateDashboard();
+        }
+
+        function updateSyncStatus(status, message) {
+            const el = document.getElementById('syncStatus');
+            el.className = 'sync-status ' + status;
+            el.textContent = message;
+        }
+
+        function saveApiUrl() {
+            const url = document.getElementById('apiUrl').value.trim();
+            if (!url) {
+                showError('setupError', 'Please enter API URL');
+                return;
+            }
+            API_URL = url;
+            localStorage.setItem('eidFundApiUrl', API_URL);
+            checkConnection();
+        }
+
+        async function checkConnection() {
+            if (!API_URL) {
+                updateSyncStatus('disconnected', '⚠️ Not connected');
+                return false;
+            }
+            try {
+                const response = await fetch(API_URL + '?action=test');
+                const result = await response.json();
+                if (result.status === 'ok') {
+                    updateSyncStatus('connected', '✅ Connected');
+                    return true;
+                }
+            } catch (error) {
+                updateSyncStatus('disconnected', '❌ Connection failed');
+            }
+            return false;
+        }
+
+        function addMember() {
+            const name = document.getElementById('memberName').value.trim();
+            const phone = document.getElementById('memberPhone').value.trim();
+            if (!name) {
+                showError('memberError', 'Please enter name');
+                return;
+            }
+            data.members.push({id: Date.now(), name, phone, joinDate: new Date().toLocaleDateString()});
+            localStorage.setItem('eidFundMembers', JSON.stringify(data.members));
+            document.getElementById('memberName').value = '';
+            document.getElementById('memberPhone').value = '';
+            showSuccess('memberSuccess');
+            updateMembersList();
+            updatePaymentMemberSelect();
+        }
+
+        function deleteMember(id) {
+            if (confirm('Delete this member?')) {
+                data.members = data.members.filter(m => m.id !== id);
+                data.payments = data.payments.filter(p => p.memberId !== id);
+                localStorage.setItem('eidFundMembers', JSON.stringify(data.members));
+                localStorage.setItem('eidFundPayments', JSON.stringify(data.payments));
+                updateMembersList();
+                updatePaymentsList();
+            }
+        }
+
+        function updateMembersList() {
+            const container = document.getElementById('membersList');
+            if (data.members.length === 0) {
+                container.innerHTML = '<div class="empty-state">No members</div>';
+                return;
+            }
+            container.innerHTML = data.members.map(m => {
+                const pays = data.payments.filter(p => p.memberId === m.id);
+                const total = pays.reduce((sum, p) => sum + p.amount, 0);
+                return `<div class="member-card">
+                    <h4>${m.name}</h4>
+                    <p>📞 ${m.phone || 'N/A'}</p>
+                    <p>📅 ${m.joinDate}</p>
+                    <p>💰 ৳ ${total.toLocaleString()}</p>
+                    <p>📊 ${pays.length} payments</p>
+                    <button class="btn-delete" onclick="deleteMember(${m.id})">Delete</button>
+                </div>`;
+            }).join('');
+        }
+
+        function updatePaymentMemberSelect() {
+            const select = document.getElementById('paymentMember');
+            select.innerHTML = '<option>-- Select --</option>' + data.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+        }
+
+        function recordPayment() {
+            const memberId = parseInt(document.getElementById('paymentMember').value);
+            const month = document.getElementById('paymentMonth').value;
+            const amount = parseInt(document.getElementById('paymentAmount').value);
+            const type = document.getElementById('paymentType').value;
+            const receiver = document.getElementById('paymentReceiver').value.trim();
+            if (!memberId || !amount || !receiver) {
+                showError('paymentError', 'Fill required fields');
+                return;
+            }
+            data.payments.push({id: Date.now(), memberId, month, amount, type, receiver, notes: document.getElementById('paymentNotes').value.trim(), date: new Date().toLocaleString()});
+            localStorage.setItem('eidFundPayments', JSON.stringify(data.payments));
+            document.getElementById('paymentAmount').value = '';
+            document.getElementById('paymentReceiver').value = '';
+            document.getElementById('paymentNotes').value = '';
+            showSuccess('paymentSuccess');
+            updatePaymentsList();
+            updateMembersList();
+            updateAnalytics();
+        }
+
+        function deletePayment(id) {
+            if (confirm('Delete this payment?')) {
+                data.payments = data.payments.filter(p => p.id !== id);
+                localStorage.setItem('eidFundPayments', JSON.stringify(data.payments));
+                updatePaymentsList();
+                updateMembersList();
+            }
+        }
+
+        function updatePaymentsList() {
+            const container = document.getElementById('paymentsList');
+            if (data.payments.length === 0) {
+                container.innerHTML = '<div class="empty-state">No payments</div>';
+                return;
+            }
+            const sorted = [...data.payments].sort((a, b) => new Date(b.date) - new Date(a.date));
+            container.innerHTML = sorted.map(p => {
+                const m = data.members.find(x => x.id === p.memberId);
+                return `<div class="payment-item">
+                    <div style="display: flex; justify-content: space-between;">
+                        <div>
+                            <strong>${m?.name || 'Unknown'}</strong>
+                            <span class="type">${p.type}</span>
+                            <span style="color: #ffd700; font-weight: bold;">৳ ${p.amount.toLocaleString()}</span>
+                            <p style="color: #aaa; font-size: 0.85em; margin-top: 5px;">${p.month} • ${p.receiver}</p>
+                            ${p.notes ? `<p style="color: #999; font-size: 0.85em;">📝 ${p.notes}</p>` : ''}
+                        </div>
+                        <button class="btn-small" onclick="deletePayment(${p.id})">Delete</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function getCollectorBalance(collector) {
+            const payments = data.payments.filter(p => collector === 'Bappy' ? p.type === 'Cash' : (p.type === 'bKash' || p.type === 'Nagad'));
+            const collected = payments.reduce((sum, p) => sum + p.amount, 0);
+            const settled = data.settlements.filter(s => s.collector === collector).reduce((sum, s) => sum + s.amount, 0);
+            return collected - settled;
+        }
+
+        function getCashierBalance() {
+            return data.settlements.reduce((sum, s) => sum + s.amount, 0);
+        }
+
+        function recordSettlement() {
+            const collector = document.getElementById('settlementCollector').value;
+            const amount = parseInt(document.getElementById('settlementAmount').value);
+            const date = document.getElementById('settlementDate').value;
+            if (!collector || !amount || !date) {
+                showError('settlementError', 'Fill required fields');
+                return;
+            }
+            const balance = getCollectorBalance(collector);
+            if (amount > balance) {
+                showError('settlementError', `Only ৳ ${balance.toLocaleString()} available`);
+                return;
+            }
+            data.settlements.push({id: Date.now(), collector, amount, date, notes: document.getElementById('settlementNotes').value.trim()});
+            localStorage.setItem('eidFundSettlements', JSON.stringify(data.settlements));
+            document.getElementById('settlementAmount').value = '';
+            document.getElementById('settlementDate').value = '';
+            document.getElementById('settlementNotes').value = '';
+            showSuccess('settlementSuccess');
+            updateSettlement();
+            updateAnalytics();
+        }
+
+        function deleteSettlement(id) {
+            if (confirm('Delete?')) {
+                data.settlements = data.settlements.filter(s => s.id !== id);
+                localStorage.setItem('eidFundSettlements', JSON.stringify(data.settlements));
+                updateSettlement();
+                updateAnalytics();
+            }
+        }
+
+        function updateSettlement() {
+            document.getElementById('cashierBalance').textContent = '৳ ' + getCashierBalance().toLocaleString();
+            document.getElementById('collector1Balance').textContent = '৳ ' + getCollectorBalance('Bappy').toLocaleString();
+            document.getElementById('collector2Balance').textContent = '৳ ' + getCollectorBalance('Rokib').toLocaleString();
+
+            const settled = [...data.settlements].sort((a, b) => new Date(b.date) - new Date(a.date));
+            document.getElementById('settlementHistoryTable').innerHTML = settled.length ? settled.map(s => `
+                <tr>
+                    <td><strong>${s.collector}</strong></td>
+                    <td style="color: #ffd700;">৳ ${s.amount.toLocaleString()}</td>
+                    <td>${new Date(s.date).toLocaleDateString()}</td>
+                    <td style="color: #aaa; font-size: 0.85em;">${s.notes}</td>
+                    <td><button class="btn-small" onclick="deleteSettlement(${s.id})">Delete</button></td>
+                </tr>
+            `).join('') : '<tr><td colspan="5" style="text-align: center; color: #aaa;">No settlements</td></tr>';
+        }
+
+        function updateAnalytics() {
+            updateMemberProfiles();
+            updateBappyCollection();
+            updateRokibCollection();
+            updateCashierSummary();
+            updateCollectorsBalance();
+        }
+
+        function updateMemberProfiles() {
+            const container = document.getElementById('memberProfileTable');
+            if (!data.members.length) {
+                container.innerHTML = '<div class="empty-state">No members</div>';
+                return;
+            }
+            let html = '<table style="width: 100%; border-collapse: collapse;"><thead><tr style="background: rgba(46, 204, 113, 0.2); border-bottom: 2px solid #2ecc71;"><th style="padding: 12px; color: #ffd700;">Name</th><th style="padding: 12px;">Paid</th><th style="padding: 12px;">Due</th><th style="padding: 12px;">Total</th><th style="padding: 12px;">Due Amt</th></tr></thead><tbody>';
+            data.members.forEach(m => {
+                const pays = data.payments.filter(p => p.memberId === m.id);
+                const total = pays.reduce((s, p) => s + p.amount, 0);
+                const paid = new Set(pays.map(p => p.month)).size;
+                const due = 12 - paid;
+                const avg = paid ? Math.round(total / paid) : 0;
+                html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px; color: #ffd700;">${m.name}</td><td style="padding: 12px;">${paid}</td><td style="padding: 12px; color: #e74c3c;">${due}</td><td style="padding: 12px; color: #ffd700;">৳ ${total.toLocaleString()}</td><td style="padding: 12px; color: #e74c3c;">৳ ${(due * avg).toLocaleString()}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateBappyCollection() {
+            const payments = data.payments.filter(p => p.type === 'Cash');
+            const container = document.getElementById('bappyCollectionTable');
+            if (!payments.length) {
+                container.innerHTML = '<div class="empty-state">No cash collections</div>';
+                return;
+            }
+            const byMonth = {};
+            payments.forEach(p => {
+                if (!byMonth[p.month]) byMonth[p.month] = [];
+                byMonth[p.month].push(p);
+            });
+            let html = '<table style="width: 100%;"><thead><tr style="background: rgba(46, 204, 113, 0.2);"><th style="padding: 12px;">Month</th><th style="padding: 12px;">Member</th><th style="padding: 12px;">Amount</th><th style="padding: 12px;">Receiver</th></tr></thead><tbody>';
+            Object.keys(byMonth).forEach(month => {
+                const total = byMonth[month].reduce((s, p) => s + p.amount, 0);
+                byMonth[month].forEach((p, i) => {
+                    const m = data.members.find(x => x.id === p.memberId);
+                    html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px;">${i === 0 ? month : ''}</td><td style="padding: 12px;">${m?.name}</td><td style="padding: 12px; color: #ffd700;">৳ ${p.amount}</td><td style="padding: 12px;">${p.receiver}</td></tr>`;
+                });
+                html += `<tr style="background: rgba(46, 204, 113, 0.1);"><td colspan="2" style="padding: 12px;">Total</td><td style="padding: 12px; color: #ffd700;">৳ ${total}</td><td></td></tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateRokibCollection() {
+            const payments = data.payments.filter(p => p.type === 'bKash' || p.type === 'Nagad');
+            const container = document.getElementById('rokibCollectionTable');
+            if (!payments.length) {
+                container.innerHTML = '<div class="empty-state">No online collections</div>';
+                return;
+            }
+            const byMonth = {};
+            payments.forEach(p => {
+                if (!byMonth[p.month]) byMonth[p.month] = [];
+                byMonth[p.month].push(p);
+            });
+            let html = '<table style="width: 100%;"><thead><tr style="background: rgba(46, 204, 113, 0.2);"><th style="padding: 12px;">Month</th><th style="padding: 12px;">Member</th><th style="padding: 12px;">Type</th><th style="padding: 12px;">Amount</th></tr></thead><tbody>';
+            Object.keys(byMonth).forEach(month => {
+                const total = byMonth[month].reduce((s, p) => s + p.amount, 0);
+                byMonth[month].forEach((p, i) => {
+                    const m = data.members.find(x => x.id === p.memberId);
+                    html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px;">${i === 0 ? month : ''}</td><td style="padding: 12px;">${m?.name}</td><td style="padding: 12px;">${p.type}</td><td style="padding: 12px; color: #ffd700;">৳ ${p.amount}</td></tr>`;
+                });
+                html += `<tr style="background: rgba(46, 204, 113, 0.1);"><td colspan="2" style="padding: 12px;">Total</td><td></td><td style="padding: 12px; color: #ffd700;">৳ ${total}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function updateCashierSummary() {
+            let balance = 0, html = '';
+            months.forEach(month => {
+                const settles = data.settlements.filter(s => s.date.includes(month));
+                const bappy = settles.filter(s => s.collector === 'Bappy').reduce((s, x) => s + x.amount, 0);
+                const rokib = settles.filter(s => s.collector === 'Rokib').reduce((s, x) => s + x.amount, 0);
+                const total = bappy + rokib;
+                balance += total;
+                if (total > 0) html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px; color: #ffd700;">${month}</td><td style="padding: 12px;">৳ ${bappy}</td><td style="padding: 12px;">৳ ${rokib}</td><td style="padding: 12px;">৳ ${total}</td><td style="padding: 12px; color: #2ecc71;">৳ ${balance}</td></tr>`;
+            });
+            document.getElementById('cashierSummaryTable').innerHTML = html || '<tr><td colspan="5" style="text-align: center; color: #aaa;">No data</td></tr>';
+        }
+
+        function updateCollectorsBalance() {
+            let html = '';
+            months.forEach(month => {
+                const bappyPayments = data.payments.filter(p => p.type === 'Cash' && p.month === month);
+                const bappyCollected = bappyPayments.reduce((s, p) => s + p.amount, 0);
+                const bappySettled = data.settlements.filter(s => s.collector === 'Bappy' && s.date.includes(month)).reduce((s, x) => s + x.amount, 0);
+                const rokibPayments = data.payments.filter(p => (p.type === 'bKash' || p.type === 'Nagad') && p.month === month);
+                const rokibCollected = rokibPayments.reduce((s, p) => s + p.amount, 0);
+                const rokibSettled = data.settlements.filter(s => s.collector === 'Rokib' && s.date.includes(month)).reduce((s, x) => s + x.amount, 0);
+                if (bappyCollected || rokibCollected) html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px;">${month}</td><td style="padding: 12px;">৳ ${bappyCollected}</td><td style="padding: 12px;">৳ ${bappySettled}</td><td style="padding: 12px; color: #f39c12;">৳ ${bappyCollected - bappySettled}</td><td style="padding: 12px;">৳ ${rokibCollected}</td><td style="padding: 12px;">৳ ${rokibSettled}</td><td style="padding: 12px; color: #f39c12;">৳ ${rokibCollected - rokibSettled}</td></tr>`;
+            });
+            document.getElementById('collectorsBalanceTable').innerHTML = html || '<tr><td colspan="7" style="text-align: center; color: #aaa;">No data</td></tr>';
+        }
+
+        function updateDashboard() {
+            const month = document.getElementById('dashboardMonth').value;
+            let pays = data.payments;
+            if (month) pays = pays.filter(p => p.month === month);
+            const total = pays.reduce((s, p) => s + p.amount, 0);
+            const avg = data.members.length ? Math.round(total / data.members.length) : 0;
+            document.getElementById('dashboardStats').innerHTML = `
+                <div class="stat-box"><h3>Members</h3><div class="amount">${data.members.length}</div></div>
+                <div class="stat-box"><h3>Collected ${month ? '(' + month + ')' : ''}</h3><div class="amount">৳ ${total.toLocaleString()}</div></div>
+                <div class="stat-box"><h3>Per Member</h3><div class="amount">৳ ${avg.toLocaleString()}</div></div>
+                <div class="stat-box"><h3>Payments</h3><div class="amount">${pays.length}</div></div>
+            `;
+            const breakdown = {Cash: 0, bKash: 0, Nagad: 0, Bank: 0};
+            pays.forEach(p => {if (breakdown.hasOwnProperty(p.type)) breakdown[p.type] += p.amount;});
+            let breakdown_html = '';
+            Object.entries(breakdown).forEach(([type, amount]) => {
+                const pct = total ? Math.round((amount / total) * 100) : 0;
+                breakdown_html += `<div style="margin-bottom: 15px;"><div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span>${type}</span><span style="color: #ffd700;">৳ ${amount.toLocaleString()} (${pct}%)</span></div><div class="progress-bar"><div class="progress-fill" style="width: ${pct}%"></div></div></div>`;
+            });
+            document.getElementById('monthlyBreakdown').innerHTML = breakdown_html;
+        }
+
+        function updateSummary() {
+            const total = data.payments.reduce((s, p) => s + p.amount, 0);
+            document.getElementById('summaryStats').innerHTML = `
+                <div class="stat-box"><h3>Total</h3><div class="amount">৳ ${total.toLocaleString()}</div></div>
+                <div class="stat-box"><h3>Members</h3><div class="amount">${data.members.length}</div></div>
+                <div class="stat-box"><h3>Transactions</h3><div class="amount">${data.payments.length}</div></div>
+                <div class="stat-box"><h3>Avg/Transaction</h3><div class="amount">৳ ${data.payments.length ? Math.round(total / data.payments.length).toLocaleString() : '0'}</div></div>
+            `;
+            let monthly_html = '';
+            months.forEach(month => {
+                const pays = data.payments.filter(p => p.month === month);
+                if (pays.length) {
+                    const sum = pays.reduce((s, p) => s + p.amount, 0);
+                    const avg = data.members.length ? Math.round(sum / data.members.length) : 0;
+                    monthly_html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px;">${month}</td><td style="padding: 12px; color: #ffd700;">৳ ${sum.toLocaleString()}</td><td style="padding: 12px;">${pays.length}</td><td style="padding: 12px;">৳ ${avg.toLocaleString()}</td></tr>`;
+                }
+            });
+            document.getElementById('monthlySummaryTable').innerHTML = monthly_html || '<tr><td colspan="4" style="text-align: center; color: #aaa;">No data</td></tr>';
+            let member_html = '';
+            data.members.forEach(m => {
+                const pays = data.payments.filter(p => p.memberId === m.id);
+                const sum = pays.reduce((s, p) => s + p.amount, 0);
+                const avg = pays.length ? Math.round(sum / pays.length) : 0;
+                member_html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.1);"><td style="padding: 12px;">${m.name}</td><td style="padding: 12px; color: #ffd700;">৳ ${sum.toLocaleString()}</td><td style="padding: 12px;">${pays.length}</td><td style="padding: 12px;">৳ ${avg.toLocaleString()}</td></tr>`;
+            });
+            document.getElementById('memberSettlementTable').innerHTML = member_html || '<tr><td colspan="4" style="text-align: center; color: #aaa;">No members</td></tr>';
+        }
+
+        function syncFromSheets() {
+            updateSyncStatus('syncing', '🔄 Syncing...');
+            setTimeout(() => checkConnection(), 1000);
+        }
+
+        function showSuccess(id) {
+            const el = document.getElementById(id);
+            el.style.display = 'block';
+            setTimeout(() => {el.style.display = 'none';}, 3000);
+        }
+
+        function showError(id, msg) {
+            const el = document.getElementById(id);
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => {el.style.display = 'none';}, 5000);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedMembers = localStorage.getItem('eidFundMembers');
+            const savedPayments = localStorage.getItem('eidFundPayments');
+            const savedSettlements = localStorage.getItem('eidFundSettlements');
+            if (savedMembers) data.members = JSON.parse(savedMembers);
+            if (savedPayments) data.payments = JSON.parse(savedPayments);
+            if (savedSettlements) data.settlements = JSON.parse(savedSettlements);
+            document.getElementById('settlementDate').value = new Date().toISOString().split('T')[0];
+            if (API_URL) {
+                checkConnection();
+            }
+        });
+    </script>
+</body>
+</html>
